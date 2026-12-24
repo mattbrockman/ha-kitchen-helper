@@ -32,7 +32,13 @@ RECIPE_IDLE = timedelta(hours=8)
 # After a restart, a reminder later than this goes to the phone but is not
 # spoken, so the kitchen does not start talking hours late (or at night).
 SPEAK_LATE_LIMIT = timedelta(hours=1)
-# Speaking can fail while the tablet is mid-answer or briefly offline.
-SPEAK_ATTEMPTS = 6
-SPEAK_ATTEMPTS_ONLY_WAY = 45  # 15 minutes
-SPEAK_RETRY_S = 20
+# The phone or the tablet can be briefly offline. Once one of them has it, the
+# other gets 2 minutes; until then keep trying for 15 before giving up.
+RETRY_S = 20
+ATTEMPTS = 6
+ATTEMPTS_ONLY_WAY = 45
+# An announcement cancels the answer or question the tablet is in the middle of,
+# so a reminder waits for it to finish. The limit is for a tablet stuck "busy".
+BUSY_LIMIT_S = 60
+# How long the last recognized voice still counts within one conversation.
+ASKER_MEMORY = timedelta(minutes=2)

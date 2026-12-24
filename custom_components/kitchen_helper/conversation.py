@@ -70,6 +70,13 @@ class KitchenAgent(conversation.ConversationEntity):
         self._agent = entry.options[key]
         self._attr_name = name
         self._attr_unique_id = f"{entry.entry_id}_{key}"
+        self._extra: tuple[str, str] | None = None
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Let the kitchen know which assistant is Alfred."""
+        await super().async_added_to_hass()
+        self._kitchen.agents.add(self.entity_id)
 
     @property
     @override
@@ -85,7 +92,13 @@ class KitchenAgent(conversation.ConversationEntity):
         drop_other_assistants(
             chat_log, {self.entity_id, self._agent, conversation.HOME_ASSISTANT_AGENT}
         )
-        extra = [user_input.extra_system_prompt, self._kitchen.describe()]
+        self._kitchen.reminders.async_heard(chat_log.conversation_id)
+        # What an automation told Alfred at the start holds for the conversation.
+        if user_input.extra_system_prompt:
+            self._extra = (chat_log.conversation_id, user_input.extra_system_prompt)
+        elif self._extra and self._extra[0] != chat_log.conversation_id:
+            self._extra = None
+        extra = [self._extra[1] if self._extra else None, self._kitchen.describe()]
         return await conversation.async_converse(
             hass=self.hass,
             text=user_input.text,

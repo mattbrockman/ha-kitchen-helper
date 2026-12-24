@@ -65,7 +65,10 @@ class KitchenTool(Tool):
         """Run the tool. A failure is said as a failure, never as done."""
         try:
             args = self.parameters(tool_input.tool_args)
-            return ToolResult(data={"say": await self.handler(self.kitchen, args)})
+            # The one running now: a conversation can outlive a settings change.
+            entries = hass.config_entries.async_loaded_entries(DOMAIN)
+            kitchen = entries[0].runtime_data if entries else self.kitchen
+            return ToolResult(data={"say": await self.handler(kitchen, args)})
         except (probatio.Invalid, ValueError, KeyError) as err:
             return ToolResult(data={"error": f"Not done: {err}"}, error=True)
         except (HomeAssistantError, OSError) as err:
@@ -90,7 +93,7 @@ async def _recipe(kitchen: Kitchen, args: dict[str, Any]) -> str:
     if action == "save":
         return await kitchen.async_save_recipe()
     if action == "close":
-        return await kitchen.async_close_recipe()
+        return await kitchen.async_close()
     if not name:
         return "Which recipe?"
     if action == "open_saved":
@@ -102,8 +105,9 @@ async def _timer(kitchen: Kitchen, args: dict[str, Any]) -> str:
     action = args["action"]
     seconds = int(float(args.get("minutes") or 0) * 60 + float(args.get("seconds") or 0))
     if until := args.get("until"):
-        now = dt_util.now()
-        seconds = int((parse_when(now, until) - now).total_seconds())
+        # In UTC, or the length is an hour off on the night the clocks change.
+        until_utc = dt_util.as_utc(parse_when(dt_util.now(), until))
+        seconds = round((until_utc - dt_util.utcnow()).total_seconds())
     slot = int(args.get("number") or 0)
     if action == "start":
         return await kitchen.timers.async_command(
@@ -161,9 +165,10 @@ async def _show(kitchen: Kitchen, args: dict[str, Any]) -> str:
         lines = args.get("lines") or []
         if not lines:
             raise ValueError("there is nothing to show")
-        await kitchen.async_show_note(args.get("title") or "", lines)
+        if not await kitchen.async_show_note(args.get("title") or "", lines):
+            raise HomeAssistantError("the tablet did not change")
         return "It's on the screen."
-    if page == "recipe" and not kitchen.recipe:
+    if page == "recipe" and kitchen.data["note"]:
         kitchen.data["note"] = None
         await kitchen.async_save()
     if not await kitchen.screen.async_show(page, hold=page == "recipe" and bool(kitchen.recipe)):
@@ -235,7 +240,7 @@ def build_tools(kitchen: Kitchen) -> list[Tool]:
                         ]
                     ),
                     opt("number", "For go_to, the number in KITCHEN NOW"): number,
-                    opt("name", "For open_saved and delete_saved, the recipe"): str,
+                    opt("name", "For open_saved and delete_saved, its title in KITCHEN NOW"): str,
                 }
             ),
             _recipe,

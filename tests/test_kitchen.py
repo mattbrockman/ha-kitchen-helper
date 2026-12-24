@@ -7,9 +7,10 @@ import pytest
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from homeassistant.core import Context
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import llm
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
 
 from custom_components.kitchen_helper.const import API_ID, RECIPE_IDLE
 
@@ -103,7 +104,10 @@ async def test_an_old_voice_is_not_the_asker(hass, kitchen, freezer):
 
 
 async def test_unsaved_reminder_is_not_confirmed(hass, kitchen):
-    with patch.object(kitchen._store, "async_save", side_effect=HomeAssistantError("disk")):
+    # What a full disk really does: Home Assistant logs it and carries on.
+    with patch.object(
+        Store, "_async_write_data", side_effect=WriteError("disk full")
+    ):
         said = await use(hass, "reminder", action="add", text="x", in_minutes=5)
     assert said == "Sorry, I can't do that right now."
     assert not kitchen.reminders.pending

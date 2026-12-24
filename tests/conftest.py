@@ -107,6 +107,8 @@ async def house(hass):
         ),
     }
     calls["claude"] = claude
+    hass.states.async_set("assist_satellite.tablet", "idle")
+    hass.states.async_set("select.page", "kitchen/home")
     return calls
 
 

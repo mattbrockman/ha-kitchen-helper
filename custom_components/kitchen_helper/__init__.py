@@ -66,7 +66,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             case "save":
                 await kitchen.async_save_recipe()
             case "close":
-                await kitchen.async_close_recipe()
+                await kitchen.async_close()
             case "stop":
                 await kitchen.screen.async_stop()
             case "open_saved":

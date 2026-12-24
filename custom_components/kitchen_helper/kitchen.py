@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import datetime
 import logging
 from typing import Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.storage import Store
@@ -37,7 +37,8 @@ class Kitchen:
         self.reminders = Reminders(self)
         self.phrases = RecipePhrases(self)
         self._cancel_idle: CALLBACK_TYPE | None = None
-        self.listeners: list[Callable[[], None]] = []
+        # Entity ids of Alfred himself, so his turns can be told from others'.
+        self.agents: set[str] = set()
 
     async def async_load(self) -> None:
         """Read the saved record and pick up where it left off."""
@@ -53,6 +54,7 @@ class Kitchen:
         """Stop the clocks and give the phrases back."""
         self.reminders.async_stop()
         self.phrases.async_release()
+        self.screen.async_forget_owed()
         if self._cancel_idle:
             self._cancel_idle()
             self._cancel_idle = None
@@ -61,6 +63,16 @@ class Kitchen:
         """Write the record to disk, then tell the screen."""
         await self._store.async_save(self.data)
         async_dispatcher_send(self.hass, SIGNAL_UPDATED)
+
+    async def async_save_reminder(self, item: dict[str, Any]) -> None:
+        """Save, and make sure this reminder really is on disk.
+
+        Home Assistant logs a failed write without raising, so read it back.
+        """
+        await self.async_save()
+        disk = await Store[dict[str, Any]](self.hass, 1, DOMAIN).async_load() or {}
+        if item not in disk.get("reminders", []):
+            raise HomeAssistantError("the reminder could not be saved")
 
     # The open recipe -----------------------------------------------------
 
@@ -100,7 +112,8 @@ class Kitchen:
         self.data["note"] = None
         await self.async_save()
         self._recipe_changed()
-        await self.screen.async_show("recipe", hold=True)
+        if not await self.screen.async_show("recipe", hold=True):
+            return f"I have {recipe['title']}, but the tablet's screen isn't answering."
         if place:
             return f"{recipe['title']} is updated on the screen."
         return rec.overview(recipe)
@@ -119,20 +132,29 @@ class Kitchen:
             said = rec.speak_place(recipe, place)
         else:
             place, said = rec.move(recipe, self.place, action)
+        self.data["note"] = None
         self.data["open"]["place"] = list(place) if place else None
         self.data["open"]["touched"] = dt_util.utcnow().isoformat()
         await self.async_save()
         self._track_idle()
         return said
 
-    async def async_close_recipe(self) -> str:
+    async def async_close(self) -> str:
+        """Close what is showing: a note over a recipe first, then the recipe."""
+        if self.data["note"] and self.recipe:
+            self.data["note"] = None
+            await self.async_save()
+            return f"Back to {self.recipe['title']}."
+        return await self.async_close_recipe()
+
+    async def async_close_recipe(self, *, wake: bool = True) -> str:
         """Close the recipe and put the tablet back to normal."""
         had = self.recipe
         self.data["open"] = None
         self.data["note"] = None
         await self.async_save()
         self._recipe_changed()
-        await self.screen.async_release()
+        await self.screen.async_release(wake=wake)
         return f"Closed {had['title']}." if had else "OK."
 
     async def async_save_recipe(self) -> str:
@@ -146,9 +168,10 @@ class Kitchen:
 
     async def async_open_saved(self, name: str) -> str:
         """Bring back a saved or recent recipe by name."""
-        found = rec.find_saved(self.data["saved"], name)
-        if not found:
-            found = rec.find_saved(self.data["recent"], name)
+        saved, recent = self.data["saved"], self.data["recent"]
+        if exact := saved.get(rec.slug(name)) or recent.get(rec.slug(name)):
+            return await self.async_open_recipe(exact)
+        found = rec.find_saved(saved, name) or rec.find_saved(recent, name)
         if not found:
             return f"I don't have a saved recipe for {name}."
         if len(found) > 1:
@@ -170,11 +193,11 @@ class Kitchen:
         await self.async_save()
         return f"Deleted {found[0]['title']} from the saved recipes."
 
-    async def async_show_note(self, title: str, lines: list[str]) -> None:
+    async def async_show_note(self, title: str, lines: list[str]) -> bool:
         """Put plain text on the screen."""
         self.data["note"] = {"title": title, "lines": [str(line) for line in lines][:40]}
         await self.async_save()
-        await self.screen.async_show("recipe")
+        return await self.screen.async_show("recipe")
 
     # Housekeeping ---------------------------------------------------------
 
@@ -199,7 +222,8 @@ class Kitchen:
         async def close(_now: datetime) -> None:
             self._cancel_idle = None
             _LOGGER.info("Closing a recipe nobody has used for %s", RECIPE_IDLE)
-            await self.async_close_recipe()
+            # Without lighting up the kitchen, because this can be the middle of the night.
+            await self.async_close_recipe(wake=False)
 
         self._cancel_idle = async_track_point_in_utc_time(
             self.hass, close, touched + RECIPE_IDLE
@@ -232,6 +256,8 @@ class Kitchen:
                     lines.append(f"{index}. {text}" + (f" [{group}]" if group else ""))
         else:
             lines.append("No recipe is open.")
+        if note := self.data["note"]:
+            lines.append(f"Showing on the tablet: {note['title'] or 'a note'} ({'; '.join(note['lines'])}).")
         titles = [recipe["title"] for recipe in self.data["saved"].values()]
         lines.append(f"Saved recipes: {'; '.join(titles) or 'none'}.")
         recent = [

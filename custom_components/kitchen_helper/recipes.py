@@ -127,7 +127,9 @@ def move(
 
 
 def find_saved(recipes: dict[str, dict[str, Any]], name: str) -> list[dict[str, Any]]:
-    """Return saved recipes matching a spoken name, best first."""
+    """Return the recipe with this title, or else all that have every spoken word."""
+    if exact := recipes.get(slug(name)):
+        return [exact]
 
     def words(text: str) -> set[str]:
         return {
@@ -136,15 +138,6 @@ def find_saved(recipes: dict[str, dict[str, Any]], name: str) -> list[dict[str, 
         } - {"the", "a", "an", "my", "our", "recipe", "for", "of"}
 
     wanted = words(name)
-    scored = []
-    for recipe in recipes.values():
-        have = words(recipe["title"])
-        if not wanted or not (wanted & have):
-            continue
-        score = len(wanted & have) / len(wanted) + len(wanted & have) / len(have) / 10
-        scored.append((score, recipe))
-    if not scored:
+    if not wanted:
         return []
-    best = max(score for score, _ in scored)
-    ranked = sorted(scored, key=lambda pair: -pair[0])
-    return [recipe for score, recipe in ranked if score >= best - 0.05]
+    return [recipe for recipe in recipes.values() if wanted <= words(recipe["title"])]

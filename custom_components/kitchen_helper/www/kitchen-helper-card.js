@@ -39,6 +39,9 @@ const STYLE = `
   .row .number { width: 34px; font-weight: 700; color: var(--secondary-text-color); }
   .row.now { border-radius: 12px; border-color: transparent; background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .row.now * { color: inherit; }
+  .timers { display: flex; flex-wrap: wrap; gap: 12px; flex: none; }
+  .timers:empty { display: none; }
+  .timers div { font-size: 24px; font-weight: 600; padding: 10px 18px; border-radius: 14px; background: var(--secondary-background-color); font-variant-numeric: tabular-nums; }
   .wide { grid-column: 1 / -1; }
   .pick { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 12px; }
   .quiet { font-size: 24px; color: var(--secondary-text-color); padding: 12px; }
@@ -90,6 +93,35 @@ class KitchenBase extends HTMLElement {
 }
 
 class KitchenHelperCard extends KitchenBase {
+  connectedCallback() {
+    this._tick = setInterval(() => this.timers(), 1000);
+  }
+  disconnectedCallback() {
+    clearInterval(this._tick);
+  }
+
+  timers() {
+    const box = this.shadowRoot && this.shadowRoot.querySelector(".timers");
+    if (!box || !this._hass) return;
+    const states = this._hass.states;
+    const now = states[this.config.entity];
+    const texts = ((now && now.attributes.timers) || []).flatMap((id) => {
+      const timer = states[id];
+      if (!timer || !["active", "paused"].includes(timer.state)) return [];
+      const [hrs, mins, secs] = (timer.attributes.remaining || "0:0:0").split(":").map(Number);
+      const left =
+        timer.state === "active"
+          ? Math.max(0, Math.round((new Date(timer.attributes.finishes_at) - Date.now()) / 1000))
+          : hrs * 3600 + mins * 60 + Math.round(secs);
+      const two = (n) => String(n).padStart(2, "0");
+      const clock = left >= 3600 ? `${Math.floor(left / 3600)}:${two(Math.floor(left / 60) % 60)}` : Math.floor(left / 60);
+      const named = states[`input_text.${id.split(".")[1]}_name`];
+      const name = named && !["", "timer", "unknown", "unavailable"].includes(named.state) ? named.state : "Timer";
+      return [`${name[0].toUpperCase()}${name.slice(1)} ${clock}:${two(left % 60)}${timer.state === "paused" ? " paused" : ""}`];
+    });
+    if (box.textContent !== texts.join("")) box.replaceChildren(...texts.map((text) => h("div", "", text)));
+  }
+
   draw(now, speaking) {
     const { recipe, place, note } = now;
     const page = h("div", `page ${recipe && !note ? "recipe" : ""}`);
@@ -108,7 +140,7 @@ class KitchenHelperCard extends KitchenBase {
         : h("button", "", "Home", () => this.go(this.config.home || "/"))
     );
     const main = h("main");
-    page.append(head, main);
+    page.append(head, h("div", "timers"), main);
     if (note) {
       note.lines.forEach((line) => {
         const row = h("div", "row wide");
@@ -178,6 +210,7 @@ class KitchenHelperCard extends KitchenBase {
   }
 
   drawn() {
+    this.timers();
     const row = this.shadowRoot.querySelector(".row.now");
     if (row) requestAnimationFrame(() => row.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
