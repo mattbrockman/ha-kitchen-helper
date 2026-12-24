@@ -95,7 +95,7 @@ def overview(recipe: dict[str, Any]) -> str:
     ]
     what = "ingredients" if recipe[INGREDIENTS] else "steps"
     return (
-        f"{recipe['title']} is on the screen, {' and '.join(counts)}. "
+        f"{recipe['title']}: on the screen now, {' and '.join(counts)}. "
         f"Want me to read the {what} one at a time?"
     )
 

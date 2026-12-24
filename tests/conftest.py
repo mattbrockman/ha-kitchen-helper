@@ -61,13 +61,14 @@ class Claude(conversation.ConversationEntity):
     supported_languages = "*"
 
     def __init__(self):
-        self.seen, self.extra = [], []
+        self.seen, self.instructions = [], []
 
     async def _async_handle_message(self, user_input, chat_log):
         await chat_log.async_provide_llm_data(
             user_input.as_llm_context("test"), None, "You are Alfred.",
             user_input.extra_system_prompt,
         )
+        self.instructions.append(chat_log.content[0].content)
         self.seen.append([(c.role, getattr(c, "content", None)) for c in chat_log.content])
         chat_log.async_add_assistant_content_without_tools(
             conversation.AssistantContent(agent_id=self.entity_id, content="Alfred here.")

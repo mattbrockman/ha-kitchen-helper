@@ -1,12 +1,14 @@
 """Alfred: passes each turn to the real agent along with KITCHEN NOW.
 
-Home Assistant freezes an agent's instructions for the length of a conversation,
-so the live record cannot go in the agent's own prompt: it would go stale after
-one turn. A changed extra prompt is the supported way to refresh it.
+The live record goes in with what the person said, never in the instructions.
+Newer Claude models tie their reasoning to the exact instructions and refuse the
+next turn of a conversation if those change (seen with Sonnet 5.6, 2026-12-24).
+Instructions that stay the same can also be cached, which is faster.
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Literal, override
 
 from homeassistant.components import conversation
@@ -70,7 +72,6 @@ class KitchenAgent(conversation.ConversationEntity):
         self._agent = entry.options[key]
         self._attr_name = name
         self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._extra: tuple[str, str] | None = None
 
     @override
     async def async_added_to_hass(self) -> None:
@@ -93,20 +94,18 @@ class KitchenAgent(conversation.ConversationEntity):
             chat_log, {self.entity_id, self._agent, conversation.HOME_ASSISTANT_AGENT}
         )
         self._kitchen.reminders.async_heard(chat_log.conversation_id)
-        # What an automation told Alfred at the start holds for the conversation.
-        if user_input.extra_system_prompt:
-            self._extra = (chat_log.conversation_id, user_input.extra_system_prompt)
-        elif self._extra and self._extra[0] != chat_log.conversation_id:
-            self._extra = None
-        extra = [self._extra[1] if self._extra else None, self._kitchen.describe()]
+        # What an automation told Alfred at the start comes the same way.
+        parts = [user_input.extra_system_prompt, self._kitchen.describe()]
+        text = "\n\n".join([part for part in parts if part] + [f"SAID TO YOU: {user_input.text}"])
+        # The same text in both places, or the chat would hold this turn twice.
+        chat_log.content[-1] = replace(chat_log.content[-1], content=text)
         return await conversation.async_converse(
             hass=self.hass,
-            text=user_input.text,
+            text=text,
             conversation_id=chat_log.conversation_id,
             context=user_input.context,
             language=user_input.language,
             agent_id=self._agent,
             device_id=user_input.device_id,
             satellite_id=user_input.satellite_id,
-            extra_system_prompt="\n\n".join(part for part in extra if part),
         )

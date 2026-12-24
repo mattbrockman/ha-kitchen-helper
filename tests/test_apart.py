@@ -65,6 +65,29 @@ async def test_mix_up(hass, kitchen, house, hass_ws_client, alfred_agent, mixed_
     assert "tell me a joke" in shown and "Alfred here." in shown
 
 
+async def test_instructions_never_change_in_a_conversation(
+    hass, kitchen, house, hass_ws_client
+):
+    """Sonnet refuses a follow-up if they do. The live record rides with each turn."""
+    from .conftest import PANCAKES
+
+    assert await async_setup_component(hass, "assist_pipeline", {})
+    client = await hass_ws_client(hass)
+    alfred = await pipeline(client, "Alfred", "conversation.alfred")
+    first = await say(client, alfred, "tell me a joke", None)
+    before = house["claude"].seen[-1]
+    await kitchen.async_open_recipe(PANCAKES)
+    await say(client, alfred, "how much butter", first["conversation_id"])
+
+    assert not any("KITCHEN NOW" in text for text in house["claude"].instructions)
+    turns = house["claude"].seen[-1]
+    # Earlier turns are sent again exactly as they were, and each turn once.
+    assert turns[1 : len(before)] == before[1:]
+    assert [role for role, _ in turns] == ["system", "user", "assistant", "user"]
+    assert "No recipe is open" in turns[1][1]
+    assert "57 grams" in turns[3][1] and turns[3][1].endswith("SAID TO YOU: how much butter")
+
+
 async def test_next_is_for_the_recipe_only_while_one_is_open(
     hass, kitchen, house, hass_ws_client
 ):
