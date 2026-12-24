@@ -137,6 +137,8 @@ class Kitchen:
         self.data["open"]["touched"] = dt_util.utcnow().isoformat()
         await self.async_save()
         self._track_idle()
+        # The tablet may be on another page, and what is said should be on screen.
+        await self.screen.async_show("recipe", hold=True)
         return said
 
     async def async_close(self) -> str:

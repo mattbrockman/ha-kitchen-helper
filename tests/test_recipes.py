@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from homeassistant.components import conversation
 from homeassistant.core import Context
@@ -76,8 +76,6 @@ async def test_offline_screen_is_not_called_shown(hass, kitchen):
 
 
 async def test_screensaver_comes_back_with_the_tablet(hass, kitchen, freezer):
-    from pytest_homeassistant_custom_component.common import async_mock_service
-
     await kitchen.async_open_recipe(PANCAKES)
     hass.states.async_set("switch.saver", "unavailable")
     turned_on = async_mock_service(hass, "homeassistant", "turn_on")
@@ -124,3 +122,18 @@ async def test_next_belongs_to_alfred_on_the_tablet(hass, kitchen, agent, satell
         assert signed == {"conversation.jarvis"}
     # One question, and the claim's tool call directly followed by its result.
     assert roles.count("user") == 1 and roles[-2:] == ["assistant", "tool_result"]
+
+
+async def test_home_and_close_all(hass, kitchen):
+    """Home keeps the recipe but lets the screen sleep. Close all closes both."""
+    await kitchen.async_open_recipe(PANCAKES)
+    hass.states.async_set("switch.saver", "off")
+    turned_on = async_mock_service(hass, "homeassistant", "turn_on")
+    await use(hass, "show", page="home")
+    assert kitchen.recipe and turned_on[-1].data["entity_id"] in ("switch.saver", ["switch.saver"])
+    picked = async_mock_service(hass, "select", "select_option")
+    await use(hass, "recipe", action="next")
+    assert picked[-1].data["option"] == kitchen.screen.pages["recipe"]
+    await use(hass, "show", page="text", title="Conversions", lines=["1 cup is 120 g"])
+    await use(hass, "recipe", action="close_all")
+    assert kitchen.recipe is None and kitchen.data["note"] is None
