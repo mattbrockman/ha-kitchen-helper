@@ -94,6 +94,8 @@ async def _recipe(kitchen: Kitchen, args: dict[str, Any]) -> str:
         return await kitchen.async_save_recipe()
     if action == "close":
         return await kitchen.async_close()
+    if action == "close_all":
+        return await kitchen.async_close_recipe()
     if not name:
         return "Which recipe?"
     if action == "open_saved":
@@ -173,6 +175,9 @@ async def _show(kitchen: Kitchen, args: dict[str, Any]) -> str:
     if kitchen.data["note"]:
         kitchen.data["note"] = None
         await kitchen.async_save()
+    if page == "home":
+        # An open recipe holds the screensaver off. Nobody is reading it now.
+        await kitchen.screen.async_release()
     return "It's on the screen."
 
 
@@ -221,7 +226,8 @@ def build_tools(kitchen: Kitchen) -> list[Tool]:
             "the current one again, go_to_ingredient and go_to_step jump to a number (for "
             "'what's after the salt', the number after salt's; to start the ingredients, 1). "
             "Save when they say save or keep this; open_saved for 'pull up the pancakes', "
-            "including recent ones; close when they are finished cooking. For a question "
+            "including recent ones; close when they are finished cooking; close_all when asked "
+            "to close or clear everything on the screen. For a question "
             "about the open recipe, like 'how much butter', do not call this: answer in one "
             f"short sentence from KITCHEN NOW. {SAY}",
             probatio.Schema(
@@ -235,6 +241,7 @@ def build_tools(kitchen: Kitchen) -> list[Tool]:
                             "go_to_step",
                             "save",
                             "close",
+                            "close_all",
                             "open_saved",
                             "delete_saved",
                         ]
@@ -290,7 +297,7 @@ def build_tools(kitchen: Kitchen) -> list[Tool]:
                         "at",
                         "24-hour 'HH:MM' for the next time that clock time comes, or "
                         "'YYYY-MM-DDTHH:MM' for another day. If morning or evening was not "
-                        "said, use whichever comes next",
+                        "said, use whichever comes next, even tomorrow; do not ask which day",
                     ): str,
                     opt("in_minutes", "Instead of a clock time, minutes from now"): number,
                     opt("number", "Which reminder, its # in KITCHEN NOW"): number,
@@ -305,7 +312,8 @@ def build_tools(kitchen: Kitchen) -> list[Tool]:
             "Show something on the kitchen tablet when asked to see, show or put it up. Use "
             "page 'text' with a title and lines for anything that has no page of its own, "
             "such as a list, a comparison or a conversion table (get the real items first). "
-            f"'home' goes back to the normal screen. {SAY}",
+            "'home' goes back to the normal screen and keeps an open recipe for later; to close "
+            f"it, use kitchen__recipe. {SAY}",
             probatio.Schema(
                 {
                     req("page", "What to show"): probatio.In(pages),
