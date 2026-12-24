@@ -1,0 +1,15 @@
+{
+  "domain": "kitchen_helper",
+  "name": "Kitchen Helper",
+  "after_dependencies": ["assist_satellite", "script", "timer"],
+  "codeowners": ["@mattbrockman"],
+  "config_flow": true,
+  "dependencies": ["conversation", "frontend", "http", "llm"],
+  "documentation": "https://github.com/mattbrockman/ha-kitchen-helper",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/mattbrockman/ha-kitchen-helper/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

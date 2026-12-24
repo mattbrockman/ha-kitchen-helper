@@ -1,0 +1,77 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kitchen helper",
+        "data": {
+          "agent": "Assistant that answers",
+          "test_agent": "Second assistant to compare (optional)",
+          "satellite": "Tablet's voice satellite",
+          "page_select": "Tablet's page selector",
+          "home_page": "Home page path",
+          "recipe_page": "Recipe page path",
+          "pages": "Other pages, one per line (name: path)",
+          "screensaver": "Screensaver on/off switch",
+          "screensaver_active": "Screensaver showing switch",
+          "stop_action": "Action that stops speaking",
+          "speaker_sensor": "Who spoke last sensor",
+          "phones": "Phones, one per line (person: notify action)",
+          "timer_script": "Timer script",
+          "timers": "Kitchen timers",
+          "speak": "Speak reminders on the tablet"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Kitchen helper",
+        "data": {
+          "agent": "Assistant that answers",
+          "test_agent": "Second assistant to compare (optional)",
+          "satellite": "Tablet's voice satellite",
+          "page_select": "Tablet's page selector",
+          "home_page": "Home page path",
+          "recipe_page": "Recipe page path",
+          "pages": "Other pages, one per line (name: path)",
+          "screensaver": "Screensaver on/off switch",
+          "screensaver_active": "Screensaver showing switch",
+          "stop_action": "Action that stops speaking",
+          "speaker_sensor": "Who spoke last sensor",
+          "phones": "Phones, one per line (person: notify action)",
+          "timer_script": "Timer script",
+          "timers": "Kitchen timers",
+          "speak": "Speak reminders on the tablet"
+        }
+      }
+    }
+  },
+  "services": {
+    "command": {
+      "name": "Command",
+      "description": "What the buttons on the kitchen screen do.",
+      "fields": {
+        "command": {
+          "name": "Command",
+          "description": "What to do."
+        },
+        "number": {
+          "name": "Number",
+          "description": "Which ingredient, step or reminder."
+        },
+        "part": {
+          "name": "Part",
+          "description": "Ingredients or steps, for go to."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Which saved recipe to open."
+        }
+      }
+    }
+  }
+}
