@@ -63,6 +63,9 @@ async def test_note_over_a_recipe(hass, kitchen):
     await note()
     await use(hass, "recipe", action="next")
     assert shown() and kitchen.place == ("ingredients", 1)
+    await note()
+    await use(hass, "show", page="home")
+    assert shown() and "Conversions" not in kitchen.describe()
 
 
 async def test_offline_screen_is_not_called_shown(hass, kitchen):
