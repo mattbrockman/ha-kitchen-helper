@@ -12,8 +12,10 @@ from .kitchen import Kitchen
 from .tools import build_tools
 
 PROMPT = (
-    "For recipes, timers, reminders and showing things, use the kitchen tools. KITCHEN NOW, "
-    "at the end, is what is really open and running at this moment."
+    "For recipes, timers, reminders and showing things, use the kitchen tools. Each "
+    "message starts with KITCHEN NOW, what is really open and running at that moment; go by "
+    "the latest one. What the person said comes after SAID TO YOU. Never read out a whole "
+    "recipe, even one found on the web: put it on the tablet with kitchen__open_recipe."
 )
 
 

@@ -44,7 +44,7 @@ async def test_alfred_reads_the_live_record_every_turn(hass, kitchen, house):
     await conversation.async_converse(
         hass, "how much butter", first.conversation_id, Context(), agent_id="conversation.alfred"
     )
-    shown = str(house["claude"].seen[-1])
+    shown = str(house["claude"].seen[-1][-1])
     assert "butter, melted, 4 tablespoons, 57 grams" in shown
     assert "Place: ingredient 1." in shown and "No recipe is open." not in shown
 
