@@ -25,9 +25,10 @@ async def use(hass, tool, /, **args):
     return result.data.get("say") or result.data["error"]
 
 
-def heard(hass, speaker):
+def heard(hass, speaker, reason="matt below threshold 0.50"):
     """Set who the voice sensor recognized just now."""
-    hass.states.async_set("sensor.speaker", "x", {"speaker": speaker}, force_update=True)
+    attributes = {"speaker": speaker, "reason": None if speaker else reason}
+    hass.states.async_set("sensor.speaker", "x", attributes, force_update=True)
 
 
 async def test_alfred_reads_the_live_record_every_turn(hass, kitchen, house):

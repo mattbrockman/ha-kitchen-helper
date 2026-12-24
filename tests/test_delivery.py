@@ -191,10 +191,24 @@ async def test_waits_for_the_answer_to_finish(hass, kitchen, house, freezer):
 async def test_short_answer_keeps_the_asker(hass, kitchen, freezer):
     heard(hass, "matt")
     kitchen.reminders.async_heard("a")
-    heard(hass, None)
+    heard(hass, None, "too short (0.4 s of speech)")
     kitchen.reminders.async_heard("a")
     assert kitchen.reminders.who_asked() == "matt"
     kitchen.reminders.async_heard("another conversation")
+    assert kitchen.reminders.who_asked() is None
+
+
+async def test_someone_else_in_the_same_conversation(hass, kitchen):
+    """A full sentence in an unknown voice must not reach Matt's phone."""
+    heard(hass, "matt")
+    kitchen.reminders.async_heard("a")
+    heard(hass, None)
+    kitchen.reminders.async_heard("a")
+    assert kitchen.reminders.who_asked() is None
+    said = await use(hass, "reminder", action="add", text="feed the hamster", in_minutes=5)
+    assert "phone" not in said and kitchen.reminders.pending[0]["person"] is None
+    heard(hass, None, "too short (0.4 s of speech)")
+    kitchen.reminders.async_heard("a")
     assert kitchen.reminders.who_asked() is None
 
 

@@ -70,29 +70,34 @@ class Reminders:
 
     # Who is asking --------------------------------------------------------
 
-    def _speaker(self) -> str | None:
+    def _heard(self) -> tuple[str | None, bool]:
+        """Return who just spoke, and whether it was too short to tell."""
         sensor = self._kitchen.options.get(CONF_SPEAKER_SENSOR)
         state = self._hass.states.get(sensor) if sensor else None
         if state is None or dt_util.utcnow() - state.last_reported > SPEAKER_MAX_AGE:
-            return None
-        return state.attributes.get("speaker") or None
+            return None, False
+        speaker = state.attributes.get("speaker") or None
+        return speaker, not speaker and "too short" in str(state.attributes.get("reason"))
 
     @callback
     def async_heard(self, conversation_id: str) -> None:
         """Remember who is talking in this conversation.
 
-        A short answer like "at five" can be too short to recognize.
+        An answer like "at five" can be too short to recognize. A full sentence
+        in an unknown voice is somebody else, so that ends it.
         """
-        if speaker := self._speaker():
+        speaker, too_short = self._heard()
+        if speaker:
             self._asker = (conversation_id, speaker, dt_util.utcnow())
-        elif self._asker and self._asker[0] != conversation_id:
+        elif self._asker and not (too_short and self._asker[0] == conversation_id):
             self._asker = None
 
     def who_asked(self) -> str | None:
         """Return the recognized person who is asking, if any."""
-        if speaker := self._speaker():
+        speaker, too_short = self._heard()
+        if speaker:
             return speaker
-        if self._asker and dt_util.utcnow() - self._asker[2] <= ASKER_MEMORY:
+        if too_short and self._asker and dt_util.utcnow() - self._asker[2] <= ASKER_MEMORY:
             return self._asker[1]
         return None
 
