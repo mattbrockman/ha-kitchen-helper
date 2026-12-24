@@ -131,6 +131,9 @@ async def test_home_and_close_all(hass, kitchen):
     turned_on = async_mock_service(hass, "homeassistant", "turn_on")
     await use(hass, "show", page="home")
     assert kitchen.recipe and turned_on[-1].data["entity_id"] in ("switch.saver", ["switch.saver"])
+    picked = async_mock_service(hass, "select", "select_option")
+    await use(hass, "recipe", action="next")
+    assert picked[-1].data["option"] == kitchen.screen.pages["recipe"]
     await use(hass, "show", page="text", title="Conversions", lines=["1 cup is 120 g"])
     await use(hass, "recipe", action="close_all")
     assert kitchen.recipe is None and kitchen.data["note"] is None
