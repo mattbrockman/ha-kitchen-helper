@@ -168,11 +168,11 @@ async def _show(kitchen: Kitchen, args: dict[str, Any]) -> str:
         if not await kitchen.async_show_note(args.get("title") or "", lines):
             raise HomeAssistantError("the tablet did not change")
         return "It's on the screen."
-    if page == "recipe" and kitchen.data["note"]:
-        kitchen.data["note"] = None
-        await kitchen.async_save()
     if not await kitchen.screen.async_show(page, hold=page == "recipe" and bool(kitchen.recipe)):
         raise HomeAssistantError("the tablet did not change")
+    if kitchen.data["note"]:
+        kitchen.data["note"] = None
+        await kitchen.async_save()
     return "It's on the screen."
 
 
