@@ -211,6 +211,10 @@ class KitchenHelperCard extends KitchenBase {
 
   drawn() {
     this.timers();
+    // Fill the screen below whatever is above the card. A kiosk hides Home Assistant's top bar.
+    requestAnimationFrame(() =>
+      this.style.setProperty("--kh-top", `${Math.max(0, this.getBoundingClientRect().top)}px`)
+    );
     const row = this.shadowRoot.querySelector(".row.now");
     if (row) requestAnimationFrame(() => row.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
