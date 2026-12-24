@@ -1,0 +1,19 @@
+command:
+  fields:
+    command:
+      required: true
+      selector:
+        select:
+          options: [next, back, read, go_to, save, close, stop, open_saved, cancel_reminder]
+    number:
+      selector:
+        number:
+          min: 1
+          max: 999
+    part:
+      selector:
+        select:
+          options: [ingredients, steps]
+    name:
+      selector:
+        text:
